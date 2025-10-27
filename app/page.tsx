@@ -1,65 +1,171 @@
-import Image from "next/image";
+"use client";
+
+import React, { useState } from "react";
 
 export default function Home() {
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [transcript, setTranscript] = useState("");
+  const [segments, setSegments] = useState<any[]>([]);
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [error, setError] = useState("");
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      setAudioFile(e.target.files[0]);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!audioFile) {
+      alert("Please upload an audio file first.");
+      return;
+    }
+
+
+    setIsLoading(true);
+    setError("");
+    setTranscript("");
+    setSegments([]);
+    setTasks([]);
+
+    try {
+      const formData = new FormData();
+      formData.append("audio", audioFile);
+
+      const res = await fetch("/api/transcribe", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        throw new Error("Transcription failed");
+      }
+
+      const data = await res.json();
+      setTranscript(data.transcript || "");
+      setSegments(data.result?.segments || []);
+      setTasks(data.result?.tasks || []);
+    } catch (err: any) {
+      console.error(err);
+      setError("Something went wrong during transcription or analysis.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main className="min-h-screen bg-gradient-to-br from-gray-100 to-gray-200 p-8">
+      <div className="max-w-3xl mx-auto bg-white rounded-2xl shadow-md p-6 space-y-6">
+        <h1 className="text-3xl font-bold text-center text-gray-900">
+          🎙️ Meeting Transcription & Task Extractor
+        </h1>
+
+        {/* File Upload */}
+        <div className="flex flex-col items-center space-y-3">
+          <input
+            type="file"
+            accept="audio/*"
+            onChange={handleFileChange}
+            className="block text-sm text-gray-900"
+          />
+          <button
+            onClick={handleSubmit}
+            disabled={isLoading || !audioFile}
+            className={`px-5 py-2 rounded-lg text-white font-semibold transition ${
+              isLoading || !audioFile
+                ? "bg-gray-500 cursor-not-allowed"
+                : "bg-blue-700 hover:bg-blue-800"
+            }`}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {isLoading ? "Processing..." : "Transcribe & Analyze"}
+          </button>
         </div>
-      </main>
-    </div>
+
+        {/* Error */}
+        {error && (
+          <div className="text-red-700 text-center font-medium">{error}</div>
+        )}
+
+        {/* Transcript Section */}
+        {transcript && (
+          <div className="bg-gray-50 rounded-xl p-5 shadow-sm border border-gray-200">
+            <h2 className="text-xl font-semibold mb-2 text-gray-900">
+              🗒️ Full Transcript
+            </h2>
+            <p className="whitespace-pre-wrap text-gray-900 text-sm leading-relaxed">
+              {transcript}
+            </p>
+          </div>
+        )}
+
+        {/* Segments */}
+        {segments.length > 0 && (
+          <div className="bg-gray-50 rounded-xl p-5 shadow-sm border border-gray-200">
+            <h2 className="text-xl font-semibold mb-3 text-gray-900">
+              🗣️ Speaker Segments
+            </h2>
+            <div className="space-y-2">
+              {segments.map((seg, i) => (
+                <div
+                  key={i}
+                  className="p-3 border border-gray-300 rounded-lg bg-white"
+                >
+                  <p className="font-medium text-blue-800">{seg.speaker}</p>
+                  <p className="text-gray-900 text-sm">{seg.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Tasks */}
+        <div className="bg-gray-50 rounded-xl p-5 shadow-sm border border-gray-200">
+          <h2 className="text-xl font-semibold mb-3 text-gray-900">
+            ✅ Extracted Tasks
+          </h2>
+
+          {tasks.length > 0 ? (
+            <div className="space-y-3">
+              {tasks.map((task, i) => (
+                <div
+                  key={i}
+                  className="p-4 bg-white rounded-lg border border-gray-300 shadow-sm hover:shadow-md transition"
+                >
+                  <p className="text-gray-900">
+                    <span className="font-semibold text-gray-900">Who:</span>{" "}
+                    <span className="text-gray-900 font-medium">
+                      {task.who || "N/A"}
+                    </span>
+                  </p>
+                  <p className="text-gray-900">
+                    <span className="font-semibold text-gray-900">To Whom:</span>{" "}
+                    <span className="text-gray-900 font-medium">
+                      {task.to_whom || "N/A"}
+                    </span>
+                  </p>
+                  <p className="text-gray-900">
+                    <span className="font-semibold text-gray-900">Task:</span>{" "}
+                    <span className="text-gray-900 font-medium">
+                      {task.task || "N/A"}
+                    </span>
+                  </p>
+                  <p className="text-gray-900">
+                    <span className="font-semibold text-gray-900">Due:</span>{" "}
+                    <span className="text-gray-900 font-medium">
+                      {task.due_date || "N/A"}
+                    </span>
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-gray-900 italic">
+              No actionable tasks detected in this conversation.
+            </p>
+          )}
+        </div>
+      </div>
+    </main>
   );
 }
