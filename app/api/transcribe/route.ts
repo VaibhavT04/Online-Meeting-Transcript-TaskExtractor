@@ -50,12 +50,40 @@ export async function POST(req: Request) {
     // ✅ Get segmentation + tasks
     const result = await segmentTranscriptBySpeaker(transcript);
 
+    // ✅ Persist extraction (one JSON per request)
+    const extractionId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const extractionRelPath = path.join("data", "extractions", `${extractionId}.json`);
+    const extractionAbsPath = path.join(process.cwd(), extractionRelPath);
+    try {
+      await fs.promises.mkdir(path.dirname(extractionAbsPath), { recursive: true });
+      await fs.promises.writeFile(
+        extractionAbsPath,
+        JSON.stringify(
+          {
+            id: extractionId,
+            created_at: new Date().toISOString(),
+            transcript,
+            result,
+          },
+          null,
+          2
+        ),
+        "utf8"
+      );
+    } catch (e) {
+      console.warn("⚠️ Failed to save extraction JSON:", e);
+    }
+
     // ✅ Clean up temporary file
     await fs.promises.unlink(filePath).catch(() => {});
 
     return NextResponse.json({
       transcript,
       result,
+      saved_extraction: {
+        id: extractionId,
+        file: extractionRelPath.replaceAll("\\", "/"),
+      },
     });
   } catch (err: any) {
     console.error("❌ Error in /api/transcribe:", err);

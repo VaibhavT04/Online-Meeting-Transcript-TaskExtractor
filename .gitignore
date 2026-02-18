@@ -40,6 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# local extracted transcripts/tasks
+/data/extractions/
+
 
 
 .env.local
